@@ -35,6 +35,11 @@
 #include "misc_internal.h"
 #include "signal_internal.h"
 
+int w32_write(int fd, const void *buf, size_t max);
+
+/* Tells the terminal's side that the console of this session follows the terminal. */
+static const char own_console_mark[] = "\x1b]7717;my-studio-synced=1\x07";
+
 int
 is_conpty_supported()
 {
@@ -100,6 +105,7 @@ int exec_command_with_pty(int * pid, char* cmd, int in, int out, int err, unsign
 		 */
 		_snwprintf_s(own_console, PATH_MAX, _TRUNCATE, L"%ls\\OpenConsole.exe", __wprogdir);
 		if (GetFileAttributesW(own_console) != INVALID_FILE_ATTRIBUTES) {
+			w32_write(out, own_console_mark, sizeof(own_console_mark) - 1);
 			_snwprintf_s(pty_cmdline,
 				MAX_CMD_LEN,
 				MAX_CMD_LEN,
