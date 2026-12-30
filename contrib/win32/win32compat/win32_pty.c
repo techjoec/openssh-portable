@@ -89,21 +89,40 @@ int exec_command_with_pty(int * pid, char* cmd, int in, int out, int err, unsign
 
 	if (is_conpty_supported()) {
 		wchar_t system32_path[PATH_MAX] = { 0, };
+		wchar_t own_console[PATH_MAX] = { 0, };
 		SetHandleInformation(ttyh, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
 		wchar_t *cmd_fmt = L"%ls\\conhost.exe --headless --width %d --height %d --signal 0x%x -- %ls";
+		wchar_t *own_fmt = L"\"%ls\" --inheritcursor --headless --width %d --height %d --signal 0x%x -- %ls";
 
-		if (!GetSystemDirectoryW(system32_path, PATH_MAX))
-			fatal("unable to retrieve system32 path");
+		/*
+		 * An OpenConsole.exe beside this program is used in place of the
+		 * console that comes with Windows.
+		 */
+		_snwprintf_s(own_console, PATH_MAX, _TRUNCATE, L"%ls\\OpenConsole.exe", __wprogdir);
+		if (GetFileAttributesW(own_console) != INVALID_FILE_ATTRIBUTES) {
+			_snwprintf_s(pty_cmdline,
+				MAX_CMD_LEN,
+				MAX_CMD_LEN,
+				own_fmt,
+				own_console,
+				col,
+				row,
+				ttyh,
+				cmd_w);
+		} else {
+			if (!GetSystemDirectoryW(system32_path, PATH_MAX))
+				fatal("unable to retrieve system32 path");
 
-		_snwprintf_s(pty_cmdline,
-			MAX_CMD_LEN,
-			MAX_CMD_LEN,
-			cmd_fmt,
-			system32_path,
-			col,
-			row,
-			ttyh,
-			cmd_w);
+			_snwprintf_s(pty_cmdline,
+				MAX_CMD_LEN,
+				MAX_CMD_LEN,
+				cmd_fmt,
+				system32_path,
+				col,
+				row,
+				ttyh,
+				cmd_w);
+		}
 
 		si.hStdError = si.hStdOutput;
 		/* process CTRL+C input. Child processes will inherit this behavior. */

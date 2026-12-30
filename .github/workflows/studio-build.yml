@@ -1,0 +1,40 @@
+name: studio-build
+on:
+  workflow_dispatch:
+  push:
+    branches: [own-console]
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/binary-cache,readwrite"
+    steps:
+      - uses: actions/checkout@v4
+      - name: vcpkg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          mkdir binary-cache
+          git clone https://github.com/microsoft/vcpkg
+          & ./vcpkg/bootstrap-vcpkg.bat
+          & ./vcpkg/vcpkg.exe integrate install
+          Push-Location contrib/win32/openssh
+          & "$env:GITHUB_WORKSPACE/vcpkg/vcpkg.exe" install --triplet x64-custom --overlay-triplets=.\vcpkg_triplets --overlay-ports=.\vcpkg_overlay_ports
+          if ($LASTEXITCODE -ne 0) { throw "vcpkg install failed: $LASTEXITCODE" }
+          Pop-Location
+      - name: build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module ./contrib/win32/openssh/OpenSSHBuildHelper.psm1 -Force
+          Start-OpenSSHBuild -Configuration Release -NativeHostArch x64 -Verbose
+          Start-OpenSSHPackage -Configuration Release -NativeHostArch x64 -DestinationPath "$env:GITHUB_WORKSPACE/package"
+          Get-ChildItem -Recurse package | Get-FileHash -Algorithm SHA256 | Format-Table -AutoSize Hash, Path
+      - name: build log
+        if: always()
+        shell: pwsh
+        run: Get-ChildItem contrib/win32/openssh/*.log | ForEach-Object { Get-Content $_ -Tail 80 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenSSH-Win64-own-console
+          path: package
