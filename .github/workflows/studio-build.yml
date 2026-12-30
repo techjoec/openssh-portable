@@ -5,7 +5,7 @@ on:
     branches: [own-console]
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: windows-2022
     env:
       VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/binary-cache,readwrite"
     steps:
